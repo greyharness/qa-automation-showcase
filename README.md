@@ -1,6 +1,6 @@
 # QA Automation Showcase
 
-[![tests](https://github.com/gl-qa-jl/qa-automation-showcase/actions/workflows/tests.yml/badge.svg)](https://github.com/gl-qa-jl/qa-automation-showcase/actions/workflows/tests.yml)
+[![tests](https://github.com/greyharness/qa-automation-showcase/actions/workflows/tests.yml/badge.svg)](https://github.com/greyharness/qa-automation-showcase/actions/workflows/tests.yml)
 
 UI and API test automation in Python, run in CI on every push.
 
