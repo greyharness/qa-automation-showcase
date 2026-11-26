@@ -29,3 +29,5 @@ class InventoryPage(BasePage):
 
     def open_cart(self):
         self.by_test_id("shopping-cart-link").click()
+        # wait for the navigation, or the next read can still see this page's items
+        self.page.wait_for_url("**/cart.html")

@@ -7,6 +7,7 @@ class CartPage(BasePage):
 
     def checkout(self):
         self.by_test_id("checkout").click()
+        self.page.wait_for_url("**/checkout-step-one.html")
 
 
 class CheckoutPage(BasePage):
