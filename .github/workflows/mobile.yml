@@ -50,4 +50,5 @@ jobs:
           name: mobile-report
           path: |
             mobile-report.html
+            mobile-failures/
             appium.log

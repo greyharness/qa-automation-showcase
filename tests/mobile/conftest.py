@@ -22,6 +22,20 @@ def driver():
     opts.set_capability("appium:adbExecTimeout", 120_000)
 
     drv = webdriver.Remote(os.environ.get("APPIUM_URL", "http://127.0.0.1:4723"), options=opts)
-    drv.implicitly_wait(15)  # emulators in CI are slow
+    drv.implicitly_wait(5)
     yield drv
     drv.quit()
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    # on failure, save what the screen looked like so CI failures can be debugged
+    outcome = yield
+    rep = outcome.get_result()
+    drv = item.funcargs.get("driver") if hasattr(item, "funcargs") else None
+    if rep.when == "call" and rep.failed and drv:
+        os.makedirs("mobile-failures", exist_ok=True)
+        base = os.path.join("mobile-failures", item.name)
+        drv.save_screenshot(base + ".png")
+        with open(base + ".xml", "w", encoding="utf8") as f:
+            f.write(drv.page_source)

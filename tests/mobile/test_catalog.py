@@ -4,22 +4,48 @@ import pytest
 
 pytest.importorskip("appium")
 from appium.webdriver.common.appiumby import AppiumBy  # noqa: E402
+from selenium.webdriver.support import expected_conditions as EC  # noqa: E402
+from selenium.webdriver.support.ui import WebDriverWait  # noqa: E402
 
 from tests.mobile.conftest import APP_PACKAGE  # noqa: E402
 
 pytestmark = pytest.mark.mobile
 
 
-def by_id(driver, name):
-    return driver.find_element(AppiumBy.ID, f"{APP_PACKAGE}:id/{name}")
+def rid(name):
+    return f"{APP_PACKAGE}:id/{name}"
+
+
+def wait_for(driver, name, timeout=20):
+    return WebDriverWait(driver, timeout).until(EC.presence_of_element_located((AppiumBy.ID, rid(name))))
 
 
 def all_by_id(driver, name):
-    return driver.find_elements(AppiumBy.ID, f"{APP_PACKAGE}:id/{name}")
+    return driver.find_elements(AppiumBy.ID, rid(name))
+
+
+def scroll_to(driver, name):
+    # buttons below the fold on a small emulator screen aren't in the tree until scrolled to
+    return driver.find_element(
+        AppiumBy.ANDROID_UIAUTOMATOR,
+        'new UiScrollable(new UiSelector().scrollable(true))'
+        f'.scrollIntoView(new UiSelector().resourceId("{rid(name)}"))',
+    )
+
+
+def open_first_product(driver):
+    wait_for(driver, "titleTV")
+    title = all_by_id(driver, "titleTV")[0].text
+    price = all_by_id(driver, "priceTV")[0].text
+    all_by_id(driver, "productIV")[0].click()
+    # the catalog also has a productTV, so wait for something only the detail screen has
+    wait_for(driver, "addToCartLL")
+    return title, price
 
 
 def test_catalog_lists_products(driver):
-    assert by_id(driver, "productTV").text == "Products"
+    assert wait_for(driver, "productTV").text == "Products"
+    wait_for(driver, "titleTV")
     titles = [t.text for t in all_by_id(driver, "titleTV")]
     prices = [p.text for p in all_by_id(driver, "priceTV")]
     assert titles, "no products on screen"
@@ -28,26 +54,24 @@ def test_catalog_lists_products(driver):
 
 
 def test_product_detail_matches_catalog(driver):
-    first_title = all_by_id(driver, "titleTV")[0].text
-    first_price = all_by_id(driver, "priceTV")[0].text
-    all_by_id(driver, "productIV")[0].click()
-    assert by_id(driver, "productTV").text == first_title
-    assert by_id(driver, "priceTV").text == first_price
+    title, price = open_first_product(driver)
+    assert wait_for(driver, "productTV").text == title
+    assert wait_for(driver, "priceTV").text == price
 
 
 def test_add_to_cart_updates_badge_and_cart(driver):
-    title = all_by_id(driver, "titleTV")[0].text
-    all_by_id(driver, "productIV")[0].click()
-    by_id(driver, "cartBt").click()
-    assert by_id(driver, "cartTV").text == "1"
+    title, _ = open_first_product(driver)
+    scroll_to(driver, "cartBt").click()
+    assert wait_for(driver, "cartTV").text == "1"
 
-    by_id(driver, "cartRL").click()
+    wait_for(driver, "cartRL").click()
+    wait_for(driver, "removeBt")
     assert [t.text for t in all_by_id(driver, "titleTV")] == [title]
 
 
 def test_remove_from_cart_empties_it(driver):
-    all_by_id(driver, "productIV")[0].click()
-    by_id(driver, "cartBt").click()
-    by_id(driver, "cartRL").click()
-    by_id(driver, "removeBt").click()
-    assert by_id(driver, "noItemTitleTV").is_displayed()
+    open_first_product(driver)
+    scroll_to(driver, "cartBt").click()
+    wait_for(driver, "cartRL").click()
+    scroll_to(driver, "removeBt").click()
+    assert wait_for(driver, "noItemTitleTV").is_displayed()
