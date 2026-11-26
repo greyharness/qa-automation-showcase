@@ -1,43 +1,36 @@
-# QA Automation Showcase
+# qa-automation-showcase
 
 [![tests](https://github.com/greyharness/qa-automation-showcase/actions/workflows/tests.yml/badge.svg)](https://github.com/greyharness/qa-automation-showcase/actions/workflows/tests.yml)
 
-UI and API test automation in Python, run in CI on every push.
+Practice repo for the stuff I do at work, on public demo sites so it can actually be shared.
 
-| Layer | Target | Stack |
-|---|---|---|
-| UI | [saucedemo.com](https://www.saucedemo.com) (practice web shop) | Playwright, pytest, page objects |
-| API | [restful-booker](https://restful-booker.herokuapp.com/apidoc/index.html) (practice REST API) | requests, pytest, JSON Schema |
+- UI tests against [saucedemo.com](https://www.saucedemo.com) with Playwright
+- API tests against [restful-booker](https://restful-booker.herokuapp.com/apidoc/index.html) with requests
+- pytest for both, GitHub Actions runs them on every push and once a week
 
-## What it covers
-- **Login:** happy path, locked-out user, parametrised invalid input, direct URL access without a session.
-- **Shopping:** sorting by price and name, cart badge on add/remove, full checkout with price check, form validation.
-- **Bookings API:** create, read, update and delete; schema validation; auth token required for writes; bad credentials; unknown IDs.
+## Running it
 
-## Design choices
-- **Page objects** keep locators in one place; tests read as user intent.
-- **Stable selectors:** elements are found by their test attribute (`data-test`), never by CSS paths or text that changes.
-- **Self-cleaning fixtures:** every API test creates its own booking and deletes it afterwards, so tests don't depend on each other or on shared data.
-- **Web-first assertions** (`expect(...)`) wait for the page instead of using sleeps.
-- **CI matrix:** API and UI suites run as separate jobs, plus a weekly scheduled run to catch drift. Each run uploads an HTML report, and UI failures keep a Playwright trace for debugging.
-
-## Run locally
-```bash
+```
 python -m venv .venv
-.venv/bin/pip install -r requirements.txt      # Windows: .venv\Scripts\pip
-.venv/bin/python -m playwright install chromium
-.venv/bin/python -m pytest                     # everything
-.venv/bin/python -m pytest -m smoke            # critical path only
-.venv/bin/python -m pytest -m ui --headed      # watch the browser
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python -m playwright install chromium
+
+.venv\Scripts\python -m pytest            # all of it
+.venv\Scripts\python -m pytest -m smoke   # just the main flows
+.venv\Scripts\python -m pytest -m ui --headed
 ```
 
-## Layout
-```
-pages/      page objects (login, inventory, cart, checkout)
-api/        REST client
-tests/ui/   browser tests
-tests/api/  API tests
-conftest.py fixtures: logged-in session, API client, auth token, booking lifecycle
-```
+## Notes
 
-The credentials in `conftest.py` are the public demo logins published by the practice sites.
+Page objects are in `pages/`, the API client is in `api/`. Locators use the site's `data-test` attributes, since that's what survives UI changes. At work we had to add test IDs to the app ourselves to get the same thing.
+
+The API tests make their own booking and delete it after, so they don't depend on each other or on whatever data is on the shared server.
+
+First CI run failed on the checkout test. Locally it passed every time, but on the slower GitHub runner the cart was read before the page finished navigating, so it picked up the whole product list. Fixed by waiting for the cart URL before reading. Classic "works on my machine".
+
+Logins in `conftest.py` are the public demo ones the sites publish.
+
+## Next
+- run UI tests in Firefox and WebKit too
+- visual comparison on the product page
+- parallel runs
