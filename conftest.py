@@ -1,5 +1,7 @@
 import pytest
 
+pytest_plugins = ["verdict"]
+
 from api.booker_client import BookerClient
 from pages.inventory_page import InventoryPage
 from pages.login_page import LoginPage

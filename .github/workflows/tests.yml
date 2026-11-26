@@ -7,13 +7,18 @@ on:
     - cron: "0 6 * * 1"   # weekly, catches drift in the practice sites
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        suite: [api, ui]
+        suite: [api, ui, selfcheck]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,12 +31,34 @@ jobs:
       - name: Run ${{ matrix.suite }} tests
         run: >
           pytest -m ${{ matrix.suite }}
-          --html=report.html --self-contained-html
+          --html=${{ matrix.suite }}.html --self-contained-html
           ${{ matrix.suite == 'ui' && '--browser chromium --tracing retain-on-failure' || '' }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.suite }}-report
+          name: report-${{ matrix.suite }}
           path: |
-            report.html
+            ${{ matrix.suite }}.html
             test-results/
+
+  publish:
+    # put the latest reports on GitHub Pages, pass or fail
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: report-*
+          path: site
+          merge-multiple: true
+      - run: python scripts/build_index.py site "${{ needs.test.result }}" "${{ github.sha }}" "${{ github.run_id }}"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

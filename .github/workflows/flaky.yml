@@ -1,0 +1,37 @@
+name: flaky check
+
+# Runs the UI and API suites several times in a row and lists any test that
+# both passed and failed. Same idea as the 5-run rule we use at work before
+# trusting a result.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: how many times to run the suite
+        default: "5"
+
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - name: Run the suite repeatedly
+        run: |
+          mkdir -p runs
+          for i in $(seq 1 ${{ inputs.runs || 5 }}); do
+            pytest -m "ui or api" --junitxml=runs/run-$i.xml -q || true
+          done
+      - name: Compare runs
+        run: python scripts/flaky_report.py runs >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flaky-runs
+          path: runs/
