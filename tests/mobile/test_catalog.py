@@ -38,8 +38,9 @@ def open_first_product(driver):
     title = all_by_id(driver, "titleTV")[0].text
     price = all_by_id(driver, "priceTV")[0].text
     all_by_id(driver, "productIV")[0].click()
-    # the catalog also has a productTV, so wait for something only the detail screen has
-    wait_for(driver, "addToCartLL")
+    # the catalog also has a productTV, so wait for something only the detail screen has.
+    # (first try waited for the add-to-cart row, but on the CI emulator it's below the fold)
+    wait_for(driver, "colorRV")
     return title, price
 
 
@@ -65,7 +66,7 @@ def test_add_to_cart_updates_badge_and_cart(driver):
     assert wait_for(driver, "cartTV").text == "1"
 
     wait_for(driver, "cartRL").click()
-    wait_for(driver, "removeBt")
+    WebDriverWait(driver, 20).until(EC.text_to_be_present_in_element((AppiumBy.ID, rid("productTV")), "Cart"))
     assert [t.text for t in all_by_id(driver, "titleTV")] == [title]
 
 
